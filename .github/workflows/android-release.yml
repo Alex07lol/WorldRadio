@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build-and-release:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -31,9 +31,11 @@ jobs:
 
       - name: Enable emulator hardware acceleration
         run: |
+          ls -l /dev/kvm
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
+          sudo udevadm trigger --name-match=kvm || true
+          sudo chmod a+rw /dev/kvm
           test -w /dev/kvm
 
       - name: Test Android Auto discovery and media browsing on an emulator

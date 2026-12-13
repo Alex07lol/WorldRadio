@@ -11,7 +11,7 @@
         android:name=".RadioIndiaApplication"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
-        android:label="Radio India Smart Player"
+        android:label="WorldRadio"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="true">

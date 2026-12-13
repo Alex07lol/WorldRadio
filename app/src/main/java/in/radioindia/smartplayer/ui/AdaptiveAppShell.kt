@@ -166,7 +166,7 @@ fun AdaptiveAppShell(
     val (topTitle, topSubtitle) = if (worldOpen) {
         "World Radio" to "Explore stations worldwide"
     } else when (activeTab) {
-        AppTab.LISTEN -> "Radio India" to "Live broadcast receiver"
+        AppTab.LISTEN -> "WorldRadio" to "Live broadcast receiver"
         AppTab.DISCOVER -> "Discover" to "Station catalogue"
         AppTab.REGIONS -> "Regions" to "Browse across India"
         AppTab.FAVOURITES -> "Favourites" to "Pinned & recent"

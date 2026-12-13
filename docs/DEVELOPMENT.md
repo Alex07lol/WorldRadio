@@ -27,18 +27,18 @@ Output:
 app/build/outputs/apk/debug/app-debug.apk
 ~~~
 
-The APK is a debug build distributed through GitHub pre-releases; it is not a Play Store production-signed release.
+The APK is a debug signed build distributed through GitHub Releases; it is not a Play Store production-signed release.
 
 ## GitHub Actions
 
-### Android APK pre-release
+### Android APK release
 
-Workflow: [android-prerelease.yml](../.github/workflows/android-prerelease.yml)
+Workflow: [android-release.yml](../.github/workflows/android-release.yml)
 
 - Runs on pushes to main and manual dispatch.
 - Uses JDK 17 and Gradle 8.11.1.
-- Builds :app:assembleDebug.
-- Publishes the APK as a GitHub pre-release.
+- Runs JVM unit tests, including Android Auto library tests, and builds :app:assembleDebug.
+- Publishes the APK as a GitHub Release after those steps pass.
 
 ### Emulator smoke workflow
 

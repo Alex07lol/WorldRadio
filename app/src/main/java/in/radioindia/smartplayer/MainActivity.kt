@@ -506,7 +506,7 @@ class MainActivity : ComponentActivity() {
                     onExportStations = { exportLauncher.launch("radio-india-stations.json") },
                     onPlayDiscover = { station -> playFavoriteStation(station) },
                     onRetryStream = { retryLastStream() },
-                    onStreamQuality = { quality -> setStreamQuality(quality) },
+                    onStreamQuality = { quality -> updateStreamQuality(quality) },
                     onSelectStreamSource = { index -> selectStreamSource(index) },
                     onAddStreamSource = { url -> addStreamSource(url) },
                     onStartSleepTimer = { minutes -> startSleepTimer(minutes) },
@@ -1600,7 +1600,7 @@ class MainActivity : ComponentActivity() {
         prefs.edit { putString("stream_sources:$key", JSONArray(urls.distinct().take(12)).toString()) }
     }
 
-    private fun setStreamQuality(quality: StreamQuality) {
+    private fun updateStreamQuality(quality: StreamQuality) {
         streamQuality = quality
         prefs.edit { putString("stream_quality", quality.name) }
         val current = currentStationUrl

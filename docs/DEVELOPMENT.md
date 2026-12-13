@@ -37,8 +37,8 @@ Workflow: [android-release.yml](../.github/workflows/android-release.yml)
 
 - Runs on pushes to main and manual dispatch.
 - Uses JDK 17 and Gradle 8.11.1.
-- Runs JVM unit tests, Android release lint, and instrumentation tests on an Android 35 emulator. The instrumentation tests check Android Auto's media service declaration and exercise Media3 browsing.
-- Builds a minified release APK, verifies its signature, and publishes it as a GitHub Release after all checks pass.
+- Builds a minified release APK, verifies its signature, and publishes it as a GitHub Release. Unit and emulator tests are not release gates.
+- Run tests manually with `gradle :app:testDebugUnitTest`, `gradle :app:lintRelease`, or `gradle :app:connectedDebugAndroidTest` with a connected Android device or emulator. Instrumentation tests check Android Auto's media service declaration and exercise Media3 browsing.
 - Uses GitHub Actions secrets `WORLD_RADIO_KEYSTORE_BASE64`, `WORLD_RADIO_KEYSTORE_PASSWORD`, `WORLD_RADIO_KEY_ALIAS`, and `WORLD_RADIO_KEY_PASSWORD`. Keep an offline backup of the keystore and password; a new key cannot update an existing installation.
 
 The release APK uses a different signing key from old debug APKs. Uninstall an old debug APK before installing the signed release; Android will reject an update across signing identities.

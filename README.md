@@ -1,12 +1,12 @@
 # WorldRadio — Native Android Internet Radio
 
-**Download:** each successful push to `main` publishes a production-signed APK after unit tests, Android lint, and emulator tests pass — see [Releases](https://github.com/Alex07lol/WorldRadio/releases).
+**Download:** each successful push to `main` builds and publishes a production-signed APK — see [Releases](https://github.com/Alex07lol/WorldRadio/releases).
 
 ## Current development notes
 - **OnlineRadioFM.in stations now play as native streams in Android Auto.** Each station page publishes its stream in an inline script as `var FILE = "https://stream.zeno.fm/..."`. The app reads that line, caches the stream URL and plays it with ExoPlayer, so the car gets queue, notification, lock-screen controls and equalizer for these stations. If the site changes its player markup the extractor stops matching, and only that source is affected.
 - **The phone keeps the hidden WebView player for OnlineRadioFM.** Selecting an OnlineRadioFM station on the phone loads its original page in the background while the native screens stay visible, and the Now Playing transport button mutes/unmutes accessible website audio. Top-level links outside OnlineRadioFM are blocked instead of opening an external browser. Cross-origin frames may not expose state, and this website audio is not hosted by the Media3 service.
 - **FM Radio remains capability-detection and handoff groundwork.** Hardware tuning requires a device-specific vendor backend, tuner service/JNI library and compatible audio routing. A generic Snapdragon label does not guarantee that those components are exposed to third-party apps.
-- **CI policy:** the release workflow runs unit tests, Android lint, and emulator tests for Android Auto media service discovery and browsing before publishing a signed APK.
+- **CI policy:** the release workflow builds, verifies the signature of, and publishes a signed APK. Unit and emulator tests are available to run separately.
 - **Android Auto (v3.2):** the playback service is a Media3 `MediaLibraryService`, so the car head unit can browse **Favourites**, **Recently played** (plus a 5-station "Recent stations" root) and **All stations**, search by name, and start any of them without the phone UI, with heart/mute controls on the car. Android Auto is declared through `automotive_app_desc.xml`. **Favourites are imported automatically**: every station pinned on the phone appears in the car's Favourites folder, including website-directory favourites that have never been played — the car resolves their stream URL the first time one is tapped and persists it, and pinning/unpinning on the phone refreshes the car list live. OnlineRadioFM.in favourites are included too: the car reads the stream URL their page publishes (`var FILE`) on the first tap. Station identity is keyed by the station's own page URL, so stations sharing a relay no longer alias each other's names, and a stale cached stream is re-resolved instead of failing as "station does not play". This has not yet been run on a head unit or the Desktop Head Unit, and artwork depends on each station's HTTPS artwork URL.
 - Development documentation: [Architecture](docs/ARCHITECTURE.md), [Build and release](docs/DEVELOPMENT.md), [Known limitations and roadmap](docs/KNOWN_LIMITATIONS.md).
 
@@ -14,7 +14,7 @@
 ## What's new in v3.4 — real country globe and sound presets
 - **Country globe:** offline Natural Earth 50m country boundaries, drag rotation, pinch and double-tap zoom, country tapping, station markers, and zoom controls. Radio Browser supplies the station listings.
 - **Equalizer:** Pop, Jazz, Rock, Classical, Electronic, Vocals, Flat, and presets for headphones, car speakers, small speakers, home speakers, and Bluetooth speakers. Presets adapt to the frequency bands and level limits of the device's audio effect.
-- **Release:** CI tests the app, checks Android Auto discovery on an emulator, and publishes a production-signed APK. A previously installed debug-signed APK must be uninstalled before installing the new signing identity.
+- **Release:** CI builds and publishes a production-signed APK. A previously installed debug-signed APK must be uninstalled before installing the new signing identity.
 
 ## What's new in v3.3 — OnlineRadioFM stations in Android Auto
 - **OnlineRadioFM stations now reach Android Auto.** `AutoLibrary.resolveDirectoryPageStream` reads the `var FILE = "..."` line that every OnlineRadioFM station page serves, so an OnlineRadioFM favourite is listed in the car's Favourites folder and plays through ExoPlayer after the first tap resolves and caches its stream URL.
@@ -123,10 +123,10 @@ RadioIndia.in, RadiosIndia.com and OnlineRadioFM.in remain the directory authori
 4. Test: play a stream and open the equalizer from the mini-player (Tune button); pick a preset and confirm the sound changes; adjust the Sound boost sliders (bass / width / gain) and confirm each one changes the sound while above zero and is silent at zero; verify all boost levels survive an app restart; check the status line shows codec/bitrate while playing; re-test v2.8 items — equalizer toggle, presets and custom bands; and the v2.7 items — screen-off playback, headphone unplug, airplane-mode reconnect, resume chip and call ducking.
 
 
-The release workflow runs JVM tests, Android lint, emulator instrumentation tests, and a signed release build. Local debug builds can be made with `gradle :app:assembleDebug` using JDK 17, Gradle 8.11.1 and Android SDK 36.
+The release workflow builds and verifies a signed APK. Unit tests and Android Auto emulator tests are available as Gradle tasks but are not release gates. Local debug builds can be made with `gradle :app:assembleDebug` using JDK 17, Gradle 8.11.1 and Android SDK 36.
 
 ## Remaining work
-- Physical-device QA (extraction reliability across site changes, playback, effects, Android Auto on a head unit or the Desktop Head Unit) is still needed. Emulator tests verify service discovery and browse behavior, but cannot prove a particular car launcher will show the app.
+- Physical-device QA (extraction reliability across site changes, playback, effects, Android Auto on a head unit or the Desktop Head Unit) is still needed. The Android Auto declaration is present and automated discovery tests exist, but a real car launcher has not been tested.
 - The extraction scripts target the directories' current page markup; if either site is redesigned, the listing harvester or the stream decryption may need updating.
 
 This independent app is not affiliated with RadioIndia.in, RadiosIndia.com or any broadcaster.

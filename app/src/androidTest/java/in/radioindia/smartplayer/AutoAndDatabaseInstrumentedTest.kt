@@ -1,9 +1,12 @@
 package `in`.radioindia.smartplayer
 
 import android.content.ComponentName
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.database.sqlite.SQLiteDatabase
 import android.os.Bundle
 import android.os.Looper
+import org.xmlpull.v1.XmlPullParser
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.session.LibraryResult
@@ -36,6 +39,33 @@ class AutoAndDatabaseInstrumentedTest {
 
     private val targetContext
         get() = InstrumentationRegistry.getInstrumentation().targetContext
+
+    @Test
+    fun t00_androidAutoCanDiscoverExportedMediaService() {
+        val manager = targetContext.packageManager
+        val services = manager.queryIntentServices(
+            Intent("android.media.browse.MediaBrowserService").setPackage(targetContext.packageName), 0
+        )
+        assertTrue(services.any {
+            it.serviceInfo.name == RadioPlaybackService::class.java.name && it.serviceInfo.exported
+        })
+
+        val application = manager.getApplicationInfo(targetContext.packageName, PackageManager.GET_META_DATA)
+        val descriptor = application.metaData.getInt("com.google.android.gms.car.application")
+        assertTrue("Android Auto descriptor is missing", descriptor != 0)
+        val parser = targetContext.resources.getXml(descriptor)
+        var mediaDeclared = false
+        try {
+            while (parser.eventType != XmlPullParser.END_DOCUMENT) {
+                if (parser.eventType == XmlPullParser.START_TAG && parser.name == "uses" &&
+                    parser.getAttributeValue(null, "name") == "media") mediaDeclared = true
+                parser.next()
+            }
+        } finally {
+            parser.close()
+        }
+        assertTrue("Android Auto media category is missing", mediaDeclared)
+    }
 
     private fun runOnMainSync(block: () -> Unit) {
         if (Looper.myLooper() == Looper.getMainLooper()) {

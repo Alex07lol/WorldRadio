@@ -27,7 +27,7 @@ Output:
 app/build/outputs/apk/debug/app-debug.apk
 ~~~
 
-The APK is a debug signed build distributed through GitHub Releases; it is not a Play Store production-signed release.
+Debug APKs are for local testing. GitHub Releases contain an APK signed with the repository's production key.
 
 ## GitHub Actions
 
@@ -37,14 +37,15 @@ Workflow: [android-release.yml](../.github/workflows/android-release.yml)
 
 - Runs on pushes to main and manual dispatch.
 - Uses JDK 17 and Gradle 8.11.1.
-- Runs JVM unit tests, including Android Auto library tests, and builds :app:assembleDebug.
-- Publishes the APK as a GitHub Release after those steps pass.
+- Runs JVM unit tests, Android release lint, and instrumentation tests on an Android 35 emulator. The instrumentation tests check Android Auto's media service declaration and exercise Media3 browsing.
+- Builds a minified release APK, verifies its signature, and publishes it as a GitHub Release after all checks pass.
+- Uses GitHub Actions secrets `WORLD_RADIO_KEYSTORE_BASE64`, `WORLD_RADIO_KEYSTORE_PASSWORD`, `WORLD_RADIO_KEY_ALIAS`, and `WORLD_RADIO_KEY_PASSWORD`. Keep an offline backup of the keystore and password; a new key cannot update an existing installation.
 
-### Emulator smoke workflow
-
-The emulator workflow was removed at the user's request. Do not reintroduce an emulator job or emulator runner unless explicitly requested. Build/release CI remains active.
+The release APK uses a different signing key from old debug APKs. Uninstall an old debug APK before installing the signed release; Android will reject an update across signing identities.
 
 ## Verification expectations
+
+Country geometry is generated from [Natural Earth 50m Admin 0 countries](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_50m_admin_0_countries.geojson), a public-domain dataset. To regenerate the compact offline asset, download that GeoJSON and run `node scripts/build-world-boundaries.cjs input.geojson app/src/main/assets/world_countries.json`.
 
 A successful Gradle build verifies compilation and packaging only. It does not verify live station availability, device audio routing, FM tuner support, OnlineRadioFM page playback or lock-screen behavior on physical hardware.
 

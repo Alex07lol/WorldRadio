@@ -86,6 +86,7 @@ import `in`.radioindia.smartplayer.EqualizerManager
 import `in`.radioindia.smartplayer.NowPlayingUiState
 import `in`.radioindia.smartplayer.PlaybackMode
 import `in`.radioindia.smartplayer.SourceRegistry
+import `in`.radioindia.smartplayer.SoundPresets
 import `in`.radioindia.smartplayer.StreamQuality
 import `in`.radioindia.smartplayer.WebSource
 import `in`.radioindia.smartplayer.isStreamSourceUrl
@@ -777,14 +778,16 @@ fun EqualizerDialog(
                             modifier = Modifier.padding(14.dp)
                         )
                     }
-                } else {
+                }
+
+                listOf("Music", "Speakers").forEach { category ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Presets",
+                            text = if (category == "Music") "Music presets" else "Sound systems",
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier
@@ -792,7 +795,7 @@ fun EqualizerDialog(
                                 .padding(end = 8.dp)
                                 .semantics { heading() }
                         )
-                        if (presetIndex == -1) {
+                        if (presetIndex == -1 && category == "Music") {
                             Surface(
                                 shape = StudioRadii.pillShape,
                                 color = MaterialTheme.colorScheme.secondaryContainer,
@@ -813,13 +816,37 @@ fun EqualizerDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        EqualizerManager.presetNames.forEachIndexed { index, name ->
+                        SoundPresets.all.filter { it.category == category }.forEach { preset ->
                             FilterChip(
-                                selected = presetIndex == index,
-                                onClick = { onSelectPreset(index) },
-                                label = { Text(name) },
+                                selected = presetIndex == preset.id,
+                                onClick = { onSelectPreset(preset.id) },
+                                label = { Text(preset.name) },
                                 modifier = Modifier.heightIn(min = StudioSpacing.minTouchTarget)
                             )
+                        }
+                    }
+                }
+
+                if (EqualizerManager.attached) {
+                    if (EqualizerManager.presetNames.isNotEmpty()) {
+                        Text(
+                            text = "Device presets",
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.semantics { heading() }
+                        )
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            EqualizerManager.presetNames.forEachIndexed { index, name ->
+                                FilterChip(
+                                    selected = presetIndex == index,
+                                    onClick = { onSelectPreset(index) },
+                                    label = { Text(name) },
+                                    modifier = Modifier.heightIn(min = StudioSpacing.minTouchTarget)
+                                )
+                            }
                         }
                     }
 

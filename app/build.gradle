@@ -13,14 +13,28 @@ android {
         applicationId 'in.radioindia.smartplayer'
         minSdk 23
         targetSdk 35
-        versionCode 15
-        versionName '3.3'
+        def ciBuildNumber = System.getenv('WORLD_RADIO_BUILD_NUMBER')
+        versionCode = ciBuildNumber ? 1000 + ciBuildNumber.toInteger() : 1000
+        versionName = ciBuildNumber ? "3.4.${ciBuildNumber}" : '3.4.0'
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        production {
+            def keyFile = System.getenv('WORLD_RADIO_KEYSTORE_FILE')
+            if (keyFile) {
+                storeFile file(keyFile)
+                storeType 'pkcs12'
+                storePassword System.getenv('WORLD_RADIO_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('WORLD_RADIO_KEY_ALIAS')
+                keyPassword System.getenv('WORLD_RADIO_KEY_PASSWORD')
+            }
+        }
     }
 
     buildTypes {
         release {
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.production
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'

@@ -1,9 +1,6 @@
 package `in`.radioindia.smartplayer.ui
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +23,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,24 +30,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import `in`.radioindia.smartplayer.WorldCountry
 import `in`.radioindia.smartplayer.WorldRadioCatalog
 import `in`.radioindia.smartplayer.WorldStation
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.min
-import kotlin.math.sin
+import kotlinx.coroutines.withContext
 
 @Composable
 fun WorldRadioScreen(
@@ -71,6 +59,16 @@ fun WorldRadioScreen(
     var reload by remember { mutableIntStateOf(0) }
     var countryReload by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var countryGeometry by remember { mutableStateOf<List<CountryGeometry>>(emptyList()) }
+
+    LaunchedEffect(context) {
+        countryGeometry = withContext(Dispatchers.Default) {
+            context.assets.open("world_countries.json").bufferedReader().use {
+                GlobeGeometry.parse(it.readText())
+            }
+        }
+    }
 
     LaunchedEffect(reload) {
         loading = true
@@ -106,7 +104,7 @@ fun WorldRadioScreen(
     val visibleStations = remember(countryStations, search) {
         countryStations.filter { it.name.contains(search.trim(), true) }
     }
-    val globeHeight = minOf(240.dp, (LocalConfiguration.current.screenHeightDp * 0.28f).dp)
+    val globeHeight = minOf(420.dp, (LocalConfiguration.current.screenHeightDp * 0.46f).dp)
 
     Column(
         modifier = modifier.fillMaxSize().padding(horizontal = StudioSpacing.screenHorizontal),
@@ -116,7 +114,7 @@ fun WorldRadioScreen(
             Column(modifier = Modifier.weight(1f)) {
                 Text("Explore the world", style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    "Spin the globe or choose a country · Radio Browser",
+                    "Country map: Natural Earth · Stations: Radio Browser",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -129,6 +127,7 @@ fun WorldRadioScreen(
         }
         WorldGlobe(
             stations = mapStations,
+            countries = countryGeometry,
             selectedCountry = selectedCountry,
             onSelectCountry = { selectedCountry = it; search = "" },
             modifier = Modifier.fillMaxWidth().height(globeHeight)
@@ -241,86 +240,3 @@ fun WorldRadioScreen(
     }
 }
 
-private fun projectPoint(lat: Double, lon: Double, centerLon: Float, width: Float, height: Float): Offset? {
-    val latitude = lat * PI / 180.0
-    val delta = (lon - centerLon) * PI / 180.0
-    val centerLat = 12.0 * PI / 180.0
-    val depth = sin(centerLat) * sin(latitude) + cos(centerLat) * cos(latitude) * cos(delta)
-    if (depth <= 0.0) return null
-    val radius = min(width, height) * 0.46f
-    return Offset(
-        width / 2f + (radius.toDouble() * cos(latitude) * sin(delta)).toFloat(),
-        height / 2f - (radius.toDouble() * (cos(centerLat) * sin(latitude) - sin(centerLat) * cos(latitude) * cos(delta))).toFloat()
-    )
-}
-
-@Composable
-private fun WorldGlobe(
-    stations: List<WorldStation>,
-    selectedCountry: String,
-    onSelectCountry: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    var centerLon by remember { mutableFloatStateOf(75f) }
-    Canvas(
-        modifier = modifier
-            .semantics {
-                contentDescription = "World radio globe. Drag to rotate or tap a station dot to explore its country."
-            }
-            .pointerInput(Unit) {
-                detectDragGestures { change, drag ->
-                    change.consume()
-                    centerLon -= drag.x / size.width * 180f
-                }
-            }
-            .pointerInput(stations) {
-                detectTapGestures { tap ->
-                    val nearest = stations.asSequence().mapNotNull { station ->
-                        val point = projectPoint(
-                            station.latitude ?: return@mapNotNull null,
-                            station.longitude ?: return@mapNotNull null,
-                            centerLon, size.width.toFloat(), size.height.toFloat()
-                        ) ?: return@mapNotNull null
-                        val distance = (point - tap).getDistance()
-                        if (distance < 28.dp.toPx()) station to distance else null
-                    }.minByOrNull { it.second }
-                    nearest?.let { onSelectCountry(it.first.countryCode) }
-                }
-            }
-    ) {
-        val radius = min(size.width, size.height) * 0.46f
-        val center = Offset(size.width / 2f, size.height / 2f)
-        drawCircle(
-            brush = Brush.radialGradient(listOf(Color(0xFF245268), Color(0xFF102D3E), Color(0xFF071820)), center, radius),
-            radius = radius,
-            center = center
-        )
-        for (latitude in -60..60 step 30) {
-            for (longitude in -180..177 step 3) {
-                val a = projectPoint(latitude.toDouble(), longitude.toDouble(), centerLon, size.width, size.height)
-                val b = projectPoint(latitude.toDouble(), (longitude + 3).toDouble(), centerLon, size.width, size.height)
-                if (a != null && b != null) drawLine(Color.White.copy(alpha = 0.10f), a, b, 1f)
-            }
-        }
-        for (longitude in -180..150 step 30) {
-            for (latitude in -90..87 step 3) {
-                val a = projectPoint(latitude.toDouble(), longitude.toDouble(), centerLon, size.width, size.height)
-                val b = projectPoint((latitude + 3).toDouble(), longitude.toDouble(), centerLon, size.width, size.height)
-                if (a != null && b != null) drawLine(Color.White.copy(alpha = 0.10f), a, b, 1f)
-            }
-        }
-        stations.forEach { station ->
-            val point = projectPoint(
-                station.latitude ?: return@forEach,
-                station.longitude ?: return@forEach,
-                centerLon, size.width, size.height
-            ) ?: return@forEach
-            drawCircle(
-                color = if (station.countryCode == selectedCountry) Color(0xFFFF7171) else Color(0xFF9EF6A4),
-                radius = if (station.countryCode == selectedCountry) 5.dp.toPx() else 3.dp.toPx(),
-                center = point
-            )
-        }
-        drawCircle(Color.White.copy(alpha = 0.28f), radius, center, style = Stroke(width = 1.dp.toPx()))
-    }
-}

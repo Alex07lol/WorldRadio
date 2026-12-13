@@ -346,6 +346,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         prefs = getSharedPreferences("radioindia_player", MODE_PRIVATE)
+        EqualizerManager.configure(prefs)
+        AudioEffectsManager.configure(prefs)
         streamQuality = runCatching {
             StreamQuality.valueOf(prefs.getString("stream_quality", "AUTO").orEmpty())
         }.getOrDefault(StreamQuality.AUTO)
@@ -1465,11 +1467,7 @@ class MainActivity : ComponentActivity() {
 
     private fun openEqualizer() {
         if (EqualizerManager.attached && eqBandLevels.size != EqualizerManager.bandCount) {
-            eqBandLevels = if (eqPresetIndex >= 0) {
-                EqualizerManager.currentLevels()
-            } else {
-                (0 until EqualizerManager.bandCount).map { prefs.getInt("eq_band_$it", 0) }
-            }
+            eqBandLevels = EqualizerManager.currentLevels()
         }
     }
 
@@ -1482,7 +1480,9 @@ class MainActivity : ComponentActivity() {
     private fun selectEqualizerPreset(index: Int) {
         eqEditedByUser = true
         eqPresetIndex = index
+        eqEnabled = true
         eqBandLevels = EqualizerManager.setPreset(index).ifEmpty { eqBandLevels }
+        EqualizerManager.setEnabled(true)
     }
 
     private fun setEqualizerBand(band: Int, level: Int) {

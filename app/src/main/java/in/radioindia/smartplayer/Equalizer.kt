@@ -30,6 +30,8 @@ object EqualizerManager {
     private var equalizer: Equalizer? = null
     private var prefs: SharedPreferences? = null
 
+    fun configure(preferences: SharedPreferences) { prefs = preferences }
+
     /** True once an Equalizer instance is attached to the player session. */
     var attached by mutableStateOf(false)
 
@@ -64,7 +66,15 @@ object EqualizerManager {
             val storedEnabled = preferences.getBoolean("eq_enabled", false)
             // Configure before enabling so playback never passes through an
             // unshaped curve while the stored state says "enabled".
-            if (storedPreset in presets.indices) {
+            val soundPreset = SoundPresets.find(storedPreset)
+            if (soundPreset != null) {
+                frequencies.forEachIndexed { band, frequency ->
+                    eq.setBandLevel(
+                        band.toShort(),
+                        SoundPresets.levelAt(soundPreset, frequency, range[0].toInt()..range[1].toInt()).toShort()
+                    )
+                }
+            } else if (storedPreset in presets.indices) {
                 eq.usePreset(storedPreset.toShort())
             } else {
                 frequencies.indices.forEach { band ->
@@ -113,10 +123,21 @@ object EqualizerManager {
      * empty list when no equalizer is attached yet.
      */
     fun setPreset(index: Int): List<Int> {
+        val soundPreset = SoundPresets.find(index)
+        if (soundPreset == null && index !in presetNames.indices) return emptyList()
         prefs?.edit { putInt("eq_preset", index) }
         val eq = equalizer ?: return emptyList()
         return try {
-            eq.usePreset(index.toShort())
+            if (soundPreset != null) {
+                bandFrequencies.forEachIndexed { band, frequency ->
+                    eq.setBandLevel(
+                        band.toShort(),
+                        SoundPresets.levelAt(soundPreset, frequency, levelRange).toShort()
+                    )
+                }
+            } else {
+                eq.usePreset(index.toShort())
+            }
             currentLevels()
         } catch (_: Exception) {
             emptyList()
@@ -160,6 +181,8 @@ object AudioEffectsManager {
     private var virtualizer: Virtualizer? = null
     private var loudness: LoudnessEnhancer? = null
     private var prefs: SharedPreferences? = null
+
+    fun configure(preferences: SharedPreferences) { prefs = preferences }
 
     /** True once at least one effect is attached to the player session. */
     var attached by mutableStateOf(false)

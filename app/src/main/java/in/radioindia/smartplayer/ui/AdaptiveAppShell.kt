@@ -38,6 +38,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.PlainTooltip
@@ -124,6 +125,8 @@ fun AdaptiveAppShell(
     var showSleepDialog by remember { mutableStateOf(false) }
     var showExpandedPlayer by remember { mutableStateOf(false) }
     var showEqualizer by remember { mutableStateOf(false) }
+    var showStreamOptions by remember { mutableStateOf(false) }
+    var worldOpen by remember { mutableStateOf(false) }
     var editTarget by remember { mutableStateOf<NativeStreamStation?>(null) }
     var deleteTarget by remember { mutableStateOf<NativeStreamStation?>(null) }
     var bulkDeleteTarget by remember { mutableStateOf(false) }
@@ -139,6 +142,9 @@ fun AdaptiveAppShell(
     }
     if (catalogState.open) {
         BackHandler(onBack = actions.onCloseCatalog)
+    }
+    if (worldOpen) {
+        BackHandler { worldOpen = false }
     }
 
     val onPrimaryAction: () -> Unit = remember(
@@ -157,7 +163,9 @@ fun AdaptiveAppShell(
         }
     }
 
-    val (topTitle, topSubtitle) = when (activeTab) {
+    val (topTitle, topSubtitle) = if (worldOpen) {
+        "World Radio" to "Explore stations worldwide"
+    } else when (activeTab) {
         AppTab.LISTEN -> "Radio India" to "Live broadcast receiver"
         AppTab.DISCOVER -> "Discover" to "Station catalogue"
         AppTab.REGIONS -> "Regions" to "Browse across India"
@@ -191,7 +199,7 @@ fun AdaptiveAppShell(
             }
         ) {
             Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Box(modifier = insetModifier) {
@@ -205,6 +213,7 @@ fun AdaptiveAppShell(
                             actions.onOpenEqualizer()
                             showEqualizer = true
                         },
+                        onOpenStreamOptions = { showStreamOptions = true },
                         onOpenSleepTimer = { showSleepDialog = true },
                         onStopPlayback = actions.onStopPlayback
                     )
@@ -216,6 +225,17 @@ fun AdaptiveAppShell(
     val shellTopBar: @Composable (WindowInsets) -> Unit = { insets ->
         TopAppBar(
             windowInsets = insets,
+            navigationIcon = {
+                IconButton(
+                    onClick = { worldOpen = !worldOpen },
+                    modifier = Modifier.size(StudioSpacing.minTouchTarget)
+                ) {
+                    Icon(
+                        imageVector = if (worldOpen) StudioIcons.ArrowBack else StudioIcons.Public,
+                        contentDescription = if (worldOpen) "Close world radio" else "Open world radio globe"
+                    )
+                }
+            },
             title = {
                 Column {
                     Text(
@@ -268,7 +288,12 @@ fun AdaptiveAppShell(
                 Modifier.fillMaxSize()
             }
             Box(modifier = contentModifier) {
-                if (catalogState.open) {
+                if (worldOpen) {
+                    WorldRadioScreen(
+                        modifier = Modifier.fillMaxSize(),
+                        onPlay = actions.onPlayWorldStation
+                    )
+                } else if (catalogState.open) {
                     WebsiteCatalogScreen(
                         modifier = Modifier.fillMaxSize(),
                         sourceLabel = catalogState.sourceLabel,
@@ -373,7 +398,7 @@ fun AdaptiveAppShell(
                         ) {
                             NavigationRailItem(
                                 selected = activeTab == itemTab,
-                                onClick = { actions.onTab(itemTab) },
+                                onClick = { worldOpen = false; actions.onTab(itemTab) },
                                 icon = { Icon(icon, contentDescription = null) },
                                 label = {
                                     Text(
@@ -436,32 +461,28 @@ fun AdaptiveAppShell(
                 bottomBar = {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         nowPlayingBarHost(Modifier)
-                        NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                        NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                             StudioNavItems.forEach { (itemTab, icon) ->
-                                Box(modifier = Modifier.weight(1f)) {
-                                    TooltipBox(
-                                        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                                        tooltip = { PlainTooltip { Text(itemTab.label) } },
-                                        state = rememberTooltipState(),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Row(modifier = Modifier.fillMaxWidth()) {
-                                            NavigationBarItem(
-                                                selected = activeTab == itemTab,
-                                                onClick = { actions.onTab(itemTab) },
-                                                icon = { Icon(icon, contentDescription = null) },
-                                                label = {
-                                                    Text(
-                                                        text = itemTab.label,
-                                                        maxLines = 1,
-                                                        softWrap = false,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                }
-                                            )
-                                        }
-                                    }
-                                }
+                                NavigationBarItem(
+                                    selected = activeTab == itemTab,
+                                    onClick = { worldOpen = false; actions.onTab(itemTab) },
+                                    icon = { Icon(icon, contentDescription = null) },
+                                    label = {
+                                        Text(
+                                            text = itemTab.label,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                )
                             }
                         }
                     }
@@ -515,6 +536,10 @@ fun AdaptiveAppShell(
                 actions.onOpenEqualizer()
                 showEqualizer = true
             },
+            onOpenStreamOptions = {
+                showExpandedPlayer = false
+                showStreamOptions = true
+            },
             onOpenSleepTimer = { showSleepDialog = true },
             onStopPlayback = {
                 actions.onStopPlayback()
@@ -538,6 +563,16 @@ fun AdaptiveAppShell(
             onStereoWidth = actions.onStereoWidth,
             onLoudnessBoost = actions.onLoudnessBoost,
             onDismiss = { showEqualizer = false }
+        )
+    }
+
+    if (showStreamOptions) {
+        StreamOptionsDialog(
+            state = nowPlaying,
+            onQuality = actions.onStreamQuality,
+            onSelectSource = actions.onSelectStreamSource,
+            onAddSource = actions.onAddStreamSource,
+            onDismiss = { showStreamOptions = false }
         )
     }
 

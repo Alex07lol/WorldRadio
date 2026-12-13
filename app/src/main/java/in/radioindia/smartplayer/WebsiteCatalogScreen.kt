@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -42,6 +43,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +54,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -68,7 +71,6 @@ import `in`.radioindia.smartplayer.ui.StudioIcons
 import `in`.radioindia.smartplayer.ui.StudioRadii
 import `in`.radioindia.smartplayer.ui.StudioSpacing
 import `in`.radioindia.smartplayer.ui.pressScale
-import `in`.radioindia.smartplayer.ui.studioAnimateContentSize
 import `in`.radioindia.smartplayer.ui.studioImageOutlineColor
 import `in`.radioindia.smartplayer.ui.withTabularNumerals
 
@@ -110,6 +112,10 @@ fun WebsiteCatalogScreen(
             (selectedSourceFilter.isBlank() || station.sourceId == selectedSourceFilter) &&
                 (trimmedQuery.isBlank() || station.title.contains(trimmedQuery, ignoreCase = true))
         }
+    }
+    val gridState = rememberLazyGridState()
+    LaunchedEffect(query, selectedSourceFilter) {
+        gridState.scrollToItem(0)
     }
 
     Column(
@@ -260,7 +266,6 @@ fun WebsiteCatalogScreen(
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .studioAnimateContentSize()
                     .semantics { liveRegion = LiveRegionMode.Polite }
             ) {
                 Text(
@@ -268,6 +273,7 @@ fun WebsiteCatalogScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
+                    minLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                 )
@@ -391,7 +397,8 @@ fun WebsiteCatalogScreen(
             else -> {
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 152.dp),
-                    modifier = Modifier.weight(1f),
+                    state = gridState,
+                    modifier = Modifier.weight(1f).testTag("station_grid"),
                     contentPadding = PaddingValues(bottom = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)

@@ -1,6 +1,7 @@
 package `in`.radioindia.smartplayer.ui
 
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +40,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -223,13 +226,24 @@ private fun StudioReceiverHeroCard(
 ) {
     Surface(
         shape = StudioRadii.cardShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(StudioSpacing.cardPadding),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            modifier = Modifier
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color(0xFF632020), Color(0xFF321B1B), Color(0xFF1B1B1B))
+                    )
+                )
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
+            Text(
+                text = "LIVE RADIO · FOR YOU",
+                style = MaterialTheme.typography.labelMedium,
+                color = Color(0xFFFFB6B6)
+            )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -237,14 +251,14 @@ private fun StudioReceiverHeroCard(
                 Surface(
                     shape = StudioRadii.thumbnailShape,
                     color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.size(48.dp)
+                    modifier = Modifier.size(64.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = StudioIcons.GraphicEq,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(26.dp)
+                            modifier = Modifier.size(32.dp)
                         )
                     }
                 }
@@ -259,7 +273,7 @@ private fun StudioReceiverHeroCard(
                         modifier = Modifier.semantics { heading() }
                     )
                     Text(
-                        text = "Broadcast directories and direct streams in one receiver.",
+                        text = "Your stations, always on.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.widthIn(max = StudioSpacing.maxReadableWidth)
@@ -340,7 +354,7 @@ private fun ContinueListeningCard(
             StudioStationArtwork(
                 artworkUrl = station.artworkUrl,
                 contentDescription = null,
-                size = 48.dp,
+                size = 56.dp,
                 shape = StudioRadii.thumbnailShape,
                 placeholderIcon = StudioIcons.Radio,
                 placeholderContainerColor = MaterialTheme.colorScheme.surface,
@@ -428,7 +442,7 @@ private fun DirectorySourceCard(
 
     Surface(
         shape = StudioRadii.cardShape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier
             .widthIn(min = 160.dp, max = 216.dp)
             .pressScale(interactionSource, enabled = true)
@@ -456,7 +470,7 @@ private fun DirectorySourceCard(
                     } else {
                         MaterialTheme.colorScheme.primaryContainer
                     },
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -471,7 +485,7 @@ private fun DirectorySourceCard(
                             } else {
                                 MaterialTheme.colorScheme.onPrimaryContainer
                             },
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(26.dp)
                         )
                     }
                 }
@@ -544,7 +558,7 @@ private fun PinnedFavoriteStationCard(
             StudioStationArtwork(
                 artworkUrl = station.artworkUrl,
                 contentDescription = null,
-                size = 48.dp,
+                size = 56.dp,
                 shape = StudioRadii.thumbnailShape,
                 placeholderIcon = StudioIcons.Radio,
                 placeholderContainerColor = MaterialTheme.colorScheme.primaryContainer,

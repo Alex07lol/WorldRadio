@@ -21,7 +21,6 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -132,8 +131,13 @@ class MainActivity : ComponentActivity() {
     private var lastMediaItem: MediaItem? = null
     private var lastFailedWebStation: WebStation? = null
 
-    private var resolvedStreamCandidates: List<String> = emptyList()
-    private var resolvedStreamCandidateIndex: Int = 0
+    private var resolvedStreamCandidates by mutableStateOf<List<String>>(emptyList())
+    private var resolvedStreamCandidateIndex by mutableIntStateOf(0)
+    private val attemptedStreamSources = mutableSetOf<String>()
+    private var streamQuality by mutableStateOf(StreamQuality.AUTO)
+    private var activeDirectoryStation: WebStation? = null
+    private var activeStreamSourceKey = ""
+    private var refreshedFailedDirectoryStream = false
     private val preloadedFavoriteStreams = mutableMapOf<String, List<String>>()
     private val favoritePreloadQueue = ArrayDeque<NativeStreamStation>()
     private var favoritePreloadInFlightUrl: String? = null
@@ -221,6 +225,14 @@ class MainActivity : ComponentActivity() {
                 isBuffering = false
                 currentErrorDetail = ""
                 playbackMessage = "Playing live radio."
+                activeDirectoryStation?.pageUrl?.let { pageUrl ->
+                    val workingUrl = currentStationUrl
+                    if (workingUrl.isNotBlank()) {
+                        lifecycleScope.launch(Dispatchers.IO) {
+                            stationDao.updateResolvedStreamUrl(pageUrl, workingUrl)
+                        }
+                    }
+                }
             } else if (controller?.playbackState == Player.STATE_READY) {
                 isBuffering = false
                 playbackMessage = "Paused"
@@ -281,6 +293,7 @@ class MainActivity : ComponentActivity() {
                 error
             )
             if (tryNextResolvedStreamCandidate()) return
+            if (refreshFailedDirectoryStream()) return
             val detail = error.cause?.localizedMessage?.take(100).orEmpty()
             currentErrorDetail = detail
             streamFailed = true
@@ -333,6 +346,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         prefs = getSharedPreferences("radioindia_player", MODE_PRIVATE)
+        streamQuality = runCatching {
+            StreamQuality.valueOf(prefs.getString("stream_quality", "AUTO").orEmpty())
+        }.getOrDefault(StreamQuality.AUTO)
         stationDao = StationDatabase.get(this).stationDao()
 
         activeSourceId = savedInstanceState?.getString("activeSource")
@@ -362,7 +378,7 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            val darkTheme = isSystemInDarkTheme()
+            val darkTheme = true
             DisposableEffect(darkTheme) {
                 enableEdgeToEdge(
                     statusBarStyle = SystemBarStyle.auto(
@@ -370,8 +386,8 @@ class MainActivity : ComponentActivity() {
                         AndroidColor.TRANSPARENT
                     ) { darkTheme },
                     navigationBarStyle = SystemBarStyle.auto(
-                        AndroidColor.argb(0xE6, 0xFF, 0xFF, 0xFF),
-                        AndroidColor.argb(0x80, 0x1B, 0x1B, 0x1B)
+                        AndroidColor.argb(0xE6, 0x09, 0x09, 0x09),
+                        AndroidColor.argb(0xE6, 0x09, 0x09, 0x09)
                     ) { darkTheme }
                 )
                 onDispose {}
@@ -409,6 +425,9 @@ class MainActivity : ComponentActivity() {
                 streamFailed = streamFailed,
                 onlineRadioMuted = onlineRadioMuted,
                 streamInfo = PlaybackStats.streamInfo,
+                streamSources = resolvedStreamCandidates,
+                activeStreamSource = currentStationUrl,
+                streamQuality = streamQuality,
                 sleepTimerActive = sleepTimerActive,
                 playbackMessage = playbackMessage,
                 stationUrl = if (onlineRadioActive) onlineRadioPageUrl else currentStationUrl,
@@ -487,6 +506,9 @@ class MainActivity : ComponentActivity() {
                     onExportStations = { exportLauncher.launch("radio-india-stations.json") },
                     onPlayDiscover = { station -> playFavoriteStation(station) },
                     onRetryStream = { retryLastStream() },
+                    onStreamQuality = { quality -> setStreamQuality(quality) },
+                    onSelectStreamSource = { index -> selectStreamSource(index) },
+                    onAddStreamSource = { url -> addStreamSource(url) },
                     onStartSleepTimer = { minutes -> startSleepTimer(minutes) },
                     onCancelSleepTimer = { cancelSleepTimer() },
                     onOpenEqualizer = { openEqualizer() },
@@ -526,6 +548,22 @@ class MainActivity : ComponentActivity() {
                     onSelectSourceFilter = { filter -> selectedSourceFilter = filter },
                     onRefreshCatalog = { refreshActiveCatalog() },
                     onPlayWebStation = { station -> playWebStation(station) },
+                    onPlayWorldStation = { station ->
+                        lifecycleScope.launch {
+                            val stream = WorldRadioCatalog.clickedStream(station)
+                            if (stream.isBlank()) return@launch
+                            saveStreamSources(stream, listOf(stream, station.streamUrl))
+                            val countryName = Locale("", station.countryCode).displayCountry
+                            playAuthorizedStream(
+                                title = station.name,
+                                url = stream,
+                                artworkUrl = station.artworkUrl,
+                                region = countryName,
+                                genre = "world-radio",
+                                allowHttpStream = true
+                            )
+                        }
+                    },
                     onSaveWebFavorite = { station -> saveWebFavorite(station) },
                     onCloseCatalog = { closeCatalog() },
                     onOnlineRadioViewCreated = { view -> onlineRadioWebView = view },
@@ -1199,7 +1237,8 @@ class MainActivity : ComponentActivity() {
         val url = prefs.getString("last_station_url", null) ?: return null
         val savedGenre = prefs.getString("last_station_genre", "").orEmpty()
         if (!url.startsWith("https://") &&
-            !(url.startsWith("http://") && savedGenre.startsWith("directory-stream:"))
+            !(url.startsWith("http://") &&
+                (savedGenre.startsWith("directory-stream:") || savedGenre == "world-radio"))
         ) {
             return null
         }
@@ -1280,15 +1319,24 @@ class MainActivity : ComponentActivity() {
         liveTrackTitle = ""
         playingArtworkUrl = artwork?.toString().orEmpty()
         currentStationUrl = parsed.toString()
+        attemptedStreamSources.clear()
+        attemptedStreamSources.add(parsed.toString())
         currentErrorDetail = ""
         streamFailed = false
         isBuffering = true
         playbackMessage = "Connecting to $cleanTitle…"
 
         if (!genre.startsWith("directory-stream:")) {
+            activeStreamSourceKey = parsed.toString()
             activeFavoritePageUrl = nativeFavorites.firstOrNull { it.url == parsed.toString() }?.url
-            resolvedStreamCandidates = emptyList()
-            resolvedStreamCandidateIndex = 0
+            activeDirectoryStation = null
+            refreshedFailedDirectoryStream = false
+            resolvedStreamCandidates = orderedStreamSources(
+                listOf(parsed.toString()) + storedStreamSources(parsed.toString()), streamQuality
+            )
+            resolvedStreamCandidateIndex = resolvedStreamCandidates.indexOf(parsed.toString()).coerceAtLeast(0)
+        } else {
+            activeStreamSourceKey = directoryPageUrl.orEmpty()
         }
 
         val controller = mediaController
@@ -1484,6 +1532,10 @@ class MainActivity : ComponentActivity() {
         favoritePreloadViews.values.forEach(WebCatalog::stopMedia)
         resolvedStreamCandidates = emptyList()
         resolvedStreamCandidateIndex = 0
+        attemptedStreamSources.clear()
+        activeDirectoryStation = null
+        refreshedFailedDirectoryStream = false
+        activeStreamSourceKey = ""
         activeFavoritePageUrl = null
         clearNativeNowPlayingState(message = "")
     }
@@ -1534,16 +1586,75 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun tryNextResolvedStreamCandidate(): Boolean {
+    private fun storedStreamSources(key: String): List<String> = runCatching {
+        val array = JSONArray(prefs.getString("stream_sources:$key", "[]"))
+        (0 until array.length()).map { array.optString(it) }
+            .filter { url ->
+                val uri = url.toUri()
+                (uri.scheme.equals("https", true) || uri.scheme.equals("http", true)) &&
+                    !uri.host.isNullOrBlank()
+            }.distinct().take(12)
+    }.getOrDefault(emptyList())
+
+    private fun saveStreamSources(key: String, urls: List<String>) {
+        prefs.edit { putString("stream_sources:$key", JSONArray(urls.distinct().take(12)).toString()) }
+    }
+
+    private fun setStreamQuality(quality: StreamQuality) {
+        streamQuality = quality
+        prefs.edit { putString("stream_quality", quality.name) }
+        val current = currentStationUrl
+        resolvedStreamCandidates = orderedStreamSources(resolvedStreamCandidates, quality)
+        resolvedStreamCandidateIndex = resolvedStreamCandidates.indexOf(current).coerceAtLeast(0)
+    }
+
+    private fun selectStreamSource(index: Int) {
+        if (index !in resolvedStreamCandidates.indices) return
+        attemptedStreamSources.clear()
+        tryNextResolvedStreamCandidate(index)
+    }
+
+    private fun addStreamSource(url: String) {
+        val clean = url.trim()
+        if (!isStreamSourceUrl(clean)) {
+            playbackMessage = "Alternate source must be an HTTPS stream URL."
+            return
+        }
+        val key = activeStreamSourceKey.ifBlank { currentStationUrl }
+        if (key.isBlank()) return
+        val updated = (resolvedStreamCandidates + clean).distinct().take(12)
+        saveStreamSources(key, updated)
+        resolvedStreamCandidates = orderedStreamSources(updated, streamQuality)
+        resolvedStreamCandidateIndex = resolvedStreamCandidates.indexOf(currentStationUrl).coerceAtLeast(0)
+        playbackMessage = "Alternate source saved for ${stationTitle.ifBlank { "this station" }}."
+    }
+
+    private fun refreshFailedDirectoryStream(): Boolean {
+        val station = activeDirectoryStation ?: return false
+        if (refreshedFailedDirectoryStream) return false
+        val view = sourceWebView(station.sourceId) ?: return false
+        refreshedFailedDirectoryStream = true
+        resolvingStation = station
+        resolvingCurrentUrl = station.pageUrl
+        isBuffering = true
+        playbackMessage = "Checking for fresh sources for ${station.title}…"
+        WebCatalog.resolveStation(view, station)
+        return true
+    }
+
+    private fun tryNextResolvedStreamCandidate(preferredIndex: Int? = null): Boolean {
         val controller = mediaController ?: return false
-        val nextIndex = resolvedStreamCandidateIndex + 1
-        if (nextIndex >= resolvedStreamCandidates.size) return false
+        val nextIndex = preferredIndex?.takeIf { it in resolvedStreamCandidates.indices } ?:
+            resolvedStreamCandidates.indices.firstOrNull {
+                resolvedStreamCandidates[it] !in attemptedStreamSources
+            } ?: return false
         val nextUrl = resolvedStreamCandidates[nextIndex]
         val uri = nextUrl.toUri()
         if ((!uri.scheme.equals("https", true) && !uri.scheme.equals("http", true)) || uri.host.isNullOrBlank()) {
-            resolvedStreamCandidateIndex = nextIndex
+            attemptedStreamSources.add(nextUrl)
             return tryNextResolvedStreamCandidate()
         }
+        attemptedStreamSources.add(nextUrl)
         resolvedStreamCandidateIndex = nextIndex
         val fallbackTitle = stationTitle.ifBlank { "Live Radio" }
         val metadata = lastMediaItem?.mediaMetadata
@@ -1579,8 +1690,14 @@ class MainActivity : ComponentActivity() {
         val failedWebStation = lastFailedWebStation
         if (failedWebStation != null) {
             lastFailedWebStation = null
-            playWebStation(failedWebStation)
+            activeDirectoryStation = failedWebStation
+            refreshedFailedDirectoryStream = false
+            if (!refreshFailedDirectoryStream()) playWebStation(failedWebStation)
             return
+        }
+        if (activeDirectoryStation != null && streamFailed) {
+            refreshedFailedDirectoryStream = false
+            if (refreshFailedDirectoryStream()) return
         }
         val item = lastMediaItem
         val controller = mediaController
@@ -1856,17 +1973,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun mergeStationsPreservingSource(stations: List<WebStation>): List<WebStation> {
-        return stations
-            .groupBy { station ->
-                val normTitle = station.title.trim().lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "")
-                "${station.sourceId}:$normTitle"
-            }
-            .values
-            .map { group -> group.firstOrNull { it.artworkUrl.isNotBlank() } ?: group.first() }
-            .sortedBy { it.title.lowercase(Locale.ROOT) }
-    }
-
     private fun sameUrlPath(a: String?, b: String?): Boolean {
         if (a.isNullOrBlank() || b.isNullOrBlank()) return false
         return try {
@@ -1914,6 +2020,9 @@ class MainActivity : ComponentActivity() {
             is CatalogEvent.StreamReady -> {
                 val station = event.station
                 val distinctStreams = event.streamUrls.distinct()
+                if (distinctStreams.isNotEmpty()) {
+                    saveStreamSources(station.pageUrl, distinctStreams + storedStreamSources(station.pageUrl))
+                }
                 val firstResolved = distinctStreams.firstOrNull()
                 if (firstResolved != null && !isOnlineRadioFmUrl(station.pageUrl)) {
                     lifecycleScope.launch(Dispatchers.IO) {
@@ -1935,7 +2044,10 @@ class MainActivity : ComponentActivity() {
                 resolvingCurrentUrl = null
                 catalogStatus = ""
                 activeFavoritePageUrl = station.pageUrl
-                resolvedStreamCandidates = distinctStreams
+                activeDirectoryStation = station
+                resolvedStreamCandidates = orderedStreamSources(
+                    distinctStreams + storedStreamSources(station.pageUrl), streamQuality
+                )
                 resolvedStreamCandidateIndex = 0
                 Log.i("RadioPlayback", "Station ${station.title}: ${resolvedStreamCandidates.size} candidate stream URL(s)")
                 val firstCandidate = resolvedStreamCandidates.firstOrNull()
@@ -2015,15 +2127,19 @@ class MainActivity : ComponentActivity() {
                 )
                 return
             }
-            val cached = preloadedFavoriteStreams[station.url]
-                ?: resolvedStreamsByPageUrl[station.url]?.let { listOf(it) }
-                ?: emptyList()
+            activeDirectoryStation = WebStation(station.title, station.url, station.artworkUrl, sourceId)
+            refreshedFailedDirectoryStream = false
+            val cached = (
+                preloadedFavoriteStreams[station.url].orEmpty() +
+                    storedStreamSources(station.url) +
+                    listOfNotNull(resolvedStreamsByPageUrl[station.url])
+                ).distinct()
             if (cached.isNotEmpty()) {
-                resolvedStreamCandidates = cached
+                resolvedStreamCandidates = orderedStreamSources(cached, streamQuality)
                 resolvedStreamCandidateIndex = 0
                 playAuthorizedStream(
                     title = station.title,
-                    url = cached.first(),
+                    url = resolvedStreamCandidates.first(),
                     saveFavorite = false,
                     artworkUrl = station.artworkUrl,
                     region = station.region,
@@ -2044,7 +2160,7 @@ class MainActivity : ComponentActivity() {
                 region = station.region,
                 language = station.language,
                 genre = station.genre,
-                allowHttpStream = station.genre.startsWith("directory-stream:")
+                allowHttpStream = station.genre.startsWith("directory-stream:") || station.genre == "world-radio"
             )
         }
     }
@@ -2074,6 +2190,10 @@ class MainActivity : ComponentActivity() {
         resolvingCurrentUrl = null
         resolvedStreamCandidates = emptyList()
         resolvedStreamCandidateIndex = 0
+        attemptedStreamSources.clear()
+        activeDirectoryStation = null
+        refreshedFailedDirectoryStream = false
+        activeStreamSourceKey = ""
         currentStationUrl = url
         currentErrorDetail = ""
         PlaybackStats.clear()
@@ -2188,16 +2308,20 @@ class MainActivity : ComponentActivity() {
             )
             return
         }
+        activeDirectoryStation = station
+        refreshedFailedDirectoryStream = false
         activeFavoritePageUrl = station.pageUrl.takeIf { nativeFavorites.any { saved -> saved.url == it } }
-        val cached = preloadedFavoriteStreams[station.pageUrl]
-            ?: resolvedStreamsByPageUrl[station.pageUrl]?.let { listOf(it) }
-            ?: emptyList()
+        val cached = (
+            preloadedFavoriteStreams[station.pageUrl].orEmpty() +
+                storedStreamSources(station.pageUrl) +
+                listOfNotNull(resolvedStreamsByPageUrl[station.pageUrl])
+            ).distinct()
         if (cached.isNotEmpty()) {
-            resolvedStreamCandidates = cached
+            resolvedStreamCandidates = orderedStreamSources(cached, streamQuality)
             resolvedStreamCandidateIndex = 0
             playAuthorizedStream(
                 title = station.title,
-                url = cached.first(),
+                url = resolvedStreamCandidates.first(),
                 saveFavorite = false,
                 artworkUrl = station.artworkUrl,
                 genre = "directory-stream:${station.sourceId}",

@@ -25,6 +25,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -200,6 +201,42 @@ class UiSmokeTest {
         composeRule.onNodeWithText("Filter stations").performTextInput("Mirchi")
         composeRule.onNodeWithText("Radio Mirchi 98.3 FM").assertIsDisplayed()
         composeRule.onNodeWithText("Red FM 93.5").assertDoesNotExist()
+    }
+
+    @Test
+    fun websiteCatalogScreen_filterAfterDeepScroll_returnsToFirstStation() {
+        val stations = (0 until 80).map { index ->
+            WebStation(
+                title = "Station ${index.toString().padStart(3, '0')}",
+                pageUrl = "https://example.com/station/$index",
+                artworkUrl = "",
+                sourceId = "radioindia"
+            )
+        }
+        var query by mutableStateOf("")
+        composeRule.setContent {
+            RadioIndiaStudioTheme {
+                WebsiteCatalogScreen(
+                    modifier = Modifier.fillMaxSize(),
+                    sourceLabel = "Radio India",
+                    pageTitle = "Stations",
+                    stations = stations,
+                    loading = false,
+                    resolvingStation = null,
+                    statusMessage = "80 stations loaded",
+                    query = query,
+                    onQuery = { query = it },
+                    onRefresh = {},
+                    onPlay = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("station_grid")
+            .performScrollToNode(hasText("Station 079"))
+        composeRule.onNodeWithText("Station 079").assertIsDisplayed()
+        composeRule.runOnIdle { query = "Station" }
+        composeRule.onNodeWithText("Station 000").assertIsDisplayed()
     }
 
     @Test
@@ -844,6 +881,9 @@ class UiSmokeTest {
         onExportStations = {},
         onPlayDiscover = {},
         onRetryStream = {},
+        onStreamQuality = {},
+        onSelectStreamSource = {},
+        onAddStreamSource = {},
         onStartSleepTimer = {},
         onCancelSleepTimer = {},
         onOpenEqualizer = {},
@@ -866,6 +906,7 @@ class UiSmokeTest {
         onSelectSourceFilter = {},
         onRefreshCatalog = {},
         onPlayWebStation = {},
+        onPlayWorldStation = {},
         onSaveWebFavorite = {},
         onCloseCatalog = {},
         onOnlineRadioViewCreated = {},

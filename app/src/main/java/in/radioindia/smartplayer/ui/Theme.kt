@@ -1,6 +1,5 @@
 package `in`.radioindia.smartplayer.ui
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -18,17 +17,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Warm Broadcast Console design tokens, WCAG 2.2 AA color schemes,
- * editorial typography with tabular numerals, and concentric geometry.
+ * Dark music player design tokens with high contrast text and a live red accent.
  */
 object StudioColors {
-    // Akashvani Midnight (Dark Canvas)
-    val StudioCanvas = Color(0xFF100E0C)
-    val StudioSurface = Color(0xFF181411)
-    val StudioSurfaceLow = Color(0xFF1C1714)
-    val StudioSurfaceContainer = Color(0xFF211B16)
-    val StudioSurfaceHigh = Color(0xFF2B231D)
-    val StudioSurfaceHighest = Color(0xFF362C24)
+    val StudioCanvas = Color(0xFF090909)
+    val StudioSurface = Color(0xFF101010)
+    val StudioSurfaceLow = Color(0xFF161616)
+    val StudioSurfaceContainer = Color(0xFF1B1B1B)
+    val StudioSurfaceHigh = Color(0xFF252525)
+    val StudioSurfaceHighest = Color(0xFF303030)
 
     // Warm Alabaster (Light Canvas)
     val StudioPaper = Color(0xFFFAF7F2)
@@ -37,8 +34,8 @@ object StudioColors {
     val LightSurfaceHigh = Color(0xFFE8DFD3)
     val LightSurfaceHighest = Color(0xFFDDD2C3)
 
-    // Broadcast accents (Marigold Dial, Peacock Signal, Terracotta Copper, Crimson Signal)
-    val BroadcastAmber = Color(0xFFF59E0B)
+    // Accent tokens shared with the light option and playback indicators.
+    val BroadcastAmber = Color(0xFFFF4545)
     val BroadcastCopper = Color(0xFFA14203)
     val SignalTeal = Color(0xFF2DD4BF)
     val SignalTealDeep = Color(0xFF0D6E66)
@@ -50,34 +47,34 @@ object StudioColors {
 
 val StudioDarkScheme: ColorScheme = darkColorScheme(
     primary = StudioColors.BroadcastAmber,
-    onPrimary = Color(0xFF1A0F00),
-    primaryContainer = Color(0xFF452904),
-    onPrimaryContainer = Color(0xFFFDE68A),
-    secondary = StudioColors.SignalTeal,
-    onSecondary = Color(0xFF002823),
-    secondaryContainer = Color(0xFF0E3A35),
-    onSecondaryContainer = Color(0xFFCCFBF1),
-    tertiary = StudioColors.StudioCoral,
-    onTertiary = Color(0xFF2B1000),
-    tertiaryContainer = Color(0xFF4D2106),
-    onTertiaryContainer = Color(0xFFFFEDD5),
+    onPrimary = Color(0xFF210000),
+    primaryContainer = Color(0xFF571A1A),
+    onPrimaryContainer = Color(0xFFFFDADA),
+    secondary = Color(0xFFE4E4E4),
+    onSecondary = Color(0xFF171717),
+    secondaryContainer = Color(0xFF353535),
+    onSecondaryContainer = Color(0xFFF5F5F5),
+    tertiary = Color(0xFFFF8D79),
+    onTertiary = Color(0xFF360B00),
+    tertiaryContainer = Color(0xFF622315),
+    onTertiaryContainer = Color(0xFFFFDAD2),
     error = StudioColors.ErrorSignal,
     onError = Color(0xFF2D0610),
     errorContainer = Color(0xFF521020),
     onErrorContainer = Color(0xFFFFE4E6),
     background = StudioColors.StudioCanvas,
-    onBackground = Color(0xFFF7F3ED),
+    onBackground = Color(0xFFF7F7F7),
     surface = StudioColors.StudioSurface,
-    onSurface = Color(0xFFF7F3ED),
+    onSurface = Color(0xFFF7F7F7),
     surfaceVariant = StudioColors.StudioSurfaceHigh,
-    onSurfaceVariant = Color(0xFFC7BEB4),
-    surfaceContainerLowest = Color(0xFF0B0908),
+    onSurfaceVariant = Color(0xFFB9B9B9),
+    surfaceContainerLowest = Color(0xFF080808),
     surfaceContainerLow = StudioColors.StudioSurfaceLow,
     surfaceContainer = StudioColors.StudioSurfaceContainer,
     surfaceContainerHigh = StudioColors.StudioSurfaceHigh,
     surfaceContainerHighest = StudioColors.StudioSurfaceHighest,
-    outline = Color(0xFF7E7367),
-    outlineVariant = Color(0xFF443930)
+    outline = Color(0xFF888888),
+    outlineVariant = Color(0xFF373737)
 )
 
 val StudioLightScheme: ColorScheme = lightColorScheme(
@@ -196,10 +193,10 @@ object StudioSpacing {
 
 object StudioRadii {
     val sheet: Dp = 28.dp
-    val card: Dp = 20.dp
-    val innerBlock: Dp = 16.dp
-    val thumbnail: Dp = 8.dp
-    val pill: Dp = 10.dp
+    val card: Dp = 16.dp
+    val innerBlock: Dp = 14.dp
+    val thumbnail: Dp = 10.dp
+    val pill: Dp = 24.dp
 
     val sheetShape = RoundedCornerShape(topStart = sheet, topEnd = sheet)
     val cardShape = RoundedCornerShape(card)
@@ -223,7 +220,7 @@ fun studioImageOutlineColor(): Color = if (LocalIsDarkTheme.current) {
 
 @Composable
 fun RadioIndiaStudioTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = true,
     content: @Composable () -> Unit
 ) {
     CompositionLocalProvider(LocalIsDarkTheme provides darkTheme) {

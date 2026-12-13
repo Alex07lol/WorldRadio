@@ -85,7 +85,10 @@ import `in`.radioindia.smartplayer.EqualizerManager
 import `in`.radioindia.smartplayer.NowPlayingUiState
 import `in`.radioindia.smartplayer.PlaybackMode
 import `in`.radioindia.smartplayer.SourceRegistry
+import `in`.radioindia.smartplayer.StreamQuality
 import `in`.radioindia.smartplayer.WebSource
+import `in`.radioindia.smartplayer.isStreamSourceUrl
+import `in`.radioindia.smartplayer.streamBitrateHint
 import java.util.Locale
 
 /**
@@ -159,6 +162,7 @@ fun NowPlayingBar(
     onPreviousFavorite: () -> Unit,
     onPrimaryAction: () -> Unit,
     onOpenEqualizer: () -> Unit,
+    onOpenStreamOptions: () -> Unit = {},
     onOpenSleepTimer: () -> Unit,
     onStopPlayback: () -> Unit,
     modifier: Modifier = Modifier
@@ -174,7 +178,7 @@ fun NowPlayingBar(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh
+        color = MaterialTheme.colorScheme.primaryContainer
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             HorizontalDivider(
@@ -184,7 +188,7 @@ fun NowPlayingBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 72.dp)
+                    .heightIn(min = 76.dp)
                     .pressScale(rowInteraction, enabled = true)
                     .clickable(
                         interactionSource = rowInteraction,
@@ -198,7 +202,7 @@ fun NowPlayingBar(
                 StudioStationArtwork(
                     artworkUrl = state.artworkUrl,
                     contentDescription = null,
-                    size = 48.dp,
+                    size = 52.dp,
                     shape = StudioRadii.thumbnailShape,
                     placeholderIcon = StudioIcons.GraphicEq,
                     iconSize = 24.dp
@@ -287,6 +291,14 @@ fun NowPlayingBar(
                     ) {
                         if (state.mode != PlaybackMode.ONLINE_RADIO_FM) {
                             DropdownMenuItem(
+                                text = { Text("Stream sources & quality") },
+                                leadingIcon = { Icon(StudioIcons.GraphicEq, contentDescription = null) },
+                                onClick = {
+                                    showPlayerActions = false
+                                    onOpenStreamOptions()
+                                }
+                            )
+                            DropdownMenuItem(
                                 text = { Text("Equalizer") },
                                 leadingIcon = {
                                     Icon(StudioIcons.Tune, contentDescription = null)
@@ -326,6 +338,78 @@ fun NowPlayingBar(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun StreamOptionsDialog(
+    state: NowPlayingUiState,
+    onQuality: (StreamQuality) -> Unit,
+    onSelectSource: (Int) -> Unit,
+    onAddSource: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var alternateUrl by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Stream sources & quality") },
+        text = {
+            Column(
+                modifier = Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("Quality preference", style = MaterialTheme.typography.titleSmall)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StreamQuality.entries.forEach { quality ->
+                        FilterChip(
+                            selected = state.streamQuality == quality,
+                            onClick = { onQuality(quality) },
+                            label = { Text(quality.label) }
+                        )
+                    }
+                }
+                Text(
+                    "Directory stations use bitrate hints when available. HLS adapts automatically. Direct streams start with their saved primary URL; choose a source below to switch.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text("Available sources (${state.streamSources.size})", style = MaterialTheme.typography.titleSmall)
+                state.streamSources.forEachIndexed { index, url ->
+                    val host = runCatching { java.net.URI(url).host }.getOrNull().orEmpty()
+                    val bitrate = streamBitrateHint(url)?.let { " · $it kbps" }.orEmpty()
+                    TextButton(
+                        onClick = { onSelectSource(index) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column {
+                            Text("${if (url == state.activeStreamSource) "●" else "○"} Source ${index + 1} · $host$bitrate")
+                            Text(
+                                url,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = alternateUrl,
+                    onValueChange = { alternateUrl = it },
+                    label = { Text("Add backup HTTPS stream URL") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Button(
+                    enabled = isStreamSourceUrl(alternateUrl),
+                    onClick = {
+                        onAddSource(alternateUrl.trim())
+                        alternateUrl = ""
+                    }
+                ) { Text("Save backup source") }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } }
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ExpandedPlayerSheet(
@@ -336,6 +420,7 @@ fun ExpandedPlayerSheet(
     onPrimaryAction: () -> Unit,
     onNextFavorite: () -> Unit,
     onOpenEqualizer: () -> Unit,
+    onOpenStreamOptions: () -> Unit = {},
     onOpenSleepTimer: () -> Unit,
     onStopPlayback: () -> Unit
 ) {
@@ -575,6 +660,12 @@ fun ExpandedPlayerSheet(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     maxItemsInEachRow = 3
                 ) {
+                    SheetUtilityButton(
+                        icon = StudioIcons.GraphicEq,
+                        label = "Sources",
+                        onClick = onOpenStreamOptions,
+                        modifier = Modifier.widthIn(min = 96.dp)
+                    )
                     SheetUtilityButton(
                         icon = StudioIcons.Tune,
                         label = "Equalizer",
